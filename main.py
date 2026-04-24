@@ -1,6 +1,7 @@
 import customtkinter as ctk
 from scapy.all import ARP, Ether, srp, conf
 import socket
+import threading
 
 # Aparência moderna
 ctk.set_appearance_mode("dark")
@@ -12,6 +13,7 @@ INTELBRAS_OUIS = [
     "F4:4E:FD",
     "C8:3A:35",
     "00:1A:2B",
+    "2A:99:57"
 ]
 
 def scan_network(ip_range):
@@ -22,8 +24,8 @@ def scan_network(ip_range):
     packet = ether / arp
 
     try:
-        result = srp(packet, timeout=2, iface=INTERFACE)[0]
-    except:
+        result = srp(packet, timeout=3, iface=INTERFACE)[0]
+    except Exception as e:
         return []
 
     devices = []
@@ -50,7 +52,8 @@ def check_http(ip):
         return "Não"
 
 
-def start_scan():
+# 🔥 FUNÇÃO REAL DE SCAN (AGORA EM THREAD)
+def run_scan():
     ip_range = entry.get()
 
     textbox.delete("0.0", "end")
@@ -58,16 +61,25 @@ def start_scan():
 
     devices = scan_network(ip_range)
 
+    if not devices:
+        textbox.insert("end", "⚠️ Nenhum dispositivo encontrado\n")
+        return
+
     encontrados = 0
 
     for d in devices:
         if is_intelbras(d["mac"]):
             http = check_http(d["ip"])
-
             textbox.insert("end", f"{d['ip']} | {d['mac']} | HTTP: {http}\n")
             encontrados += 1
 
     textbox.insert("end", f"\n✅ {encontrados} dispositivos encontrados")
+
+
+# 👇 BOTÃO AGORA DISPARA THREAD
+def start_scan():
+    thread = threading.Thread(target=run_scan)
+    thread.start()
 
 
 # ==============================
@@ -78,15 +90,12 @@ app = ctk.CTk()
 app.title("Scanner Intelbras")
 app.geometry("700x500")
 
-# Campo IP
 entry = ctk.CTkEntry(app, placeholder_text="192.168.0.1/24", width=300)
 entry.pack(pady=20)
 
-# Botão
 button = ctk.CTkButton(app, text="Buscar", command=start_scan)
 button.pack(pady=10)
 
-# Área de saída
 textbox = ctk.CTkTextbox(app, width=600, height=350)
 textbox.pack(pady=20)
 

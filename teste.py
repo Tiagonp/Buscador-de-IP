@@ -1,21 +1,18 @@
-import customtkinter as ctk
+from scapy.all import ARP, Ether, srp, conf
 
-ctk.set_appearance_mode("light")  # FORÇA LIGHT MODE (corrige bug no Mac)
+conf.verb = 0
 
-app = ctk.CTk()
-app.geometry("600x400")
-app.title("Teste UI")
+INTERFACE = "en0"  # ajuste se necessário
 
-label = ctk.CTkLabel(app, text="Scanner Intelbras")
-label.pack(pady=20)
+def scan(ip_range):
+    arp = ARP(pdst=ip_range)
+    ether = Ether(dst="ff:ff:ff:ff:ff:ff")
+    packet = ether / arp
 
-entry = ctk.CTkEntry(app, width=300)
-entry.pack(pady=10)
+    result = srp(packet, timeout=3, iface=INTERFACE)[0]
 
-button = ctk.CTkButton(app, text="Buscar")
-button.pack(pady=10)
+    for sent, received in result:
+        print(received.psrc, received.hwsrc)
 
-textbox = ctk.CTkTextbox(app, width=400, height=200)
-textbox.pack(pady=20)
 
-app.mainloop()
+scan("192.168.1.1/24")
